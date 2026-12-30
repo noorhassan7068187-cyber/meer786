@@ -70,8 +70,11 @@ fun SoundFxScreen(vm: MainViewModel, onBack: () -> Unit) {
     var open by remember { mutableStateOf<SoundFx?>(null) }
     var showApplyTo by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
-    if (catIdx >= cats.size) catIdx = 0
-    val list = SoundFxLibrary.effects(cats[catIdx])
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(SoundFxLibrary.version) { if (SoundFxLibrary.version > 0) loaded = true }
+    if (catIdx >= cats.size || catIdx < 0) catIdx = 0
+    // never read an element of an empty list: the screen shows "loading" or "no sound effects" instead
+    val list = if (cats.isEmpty()) emptyList() else SoundFxLibrary.effects(cats[catIdx])
 
     ScreenScaffold("Sound Effects", vm, onBack) {
         val a = vm.selectedAudio
@@ -88,7 +91,13 @@ fun SoundFxScreen(vm: MainViewModel, onBack: () -> Unit) {
                 "Licences and authors of the built-in sounds are listed in assets/soundfx_info/sources_and_licenses.csv.",
             style = MaterialTheme.typography.bodySmall
         )
-        SimpleCombo("Category", cats, catIdx, { catIdx = it; open = null; vm.stopPreview() })
+        if (cats.isEmpty()) {
+            Text(
+                if (!loaded) "Loading the sound effects..." else
+                    "No sound effects were found. Add audio files in Music/Multi Audio Editor/Sound Effects/<Category name>/ and open this screen again.",
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+        } else SimpleCombo("Category", cats, catIdx, { catIdx = it; open = null; vm.stopPreview() })
         list.forEach { fx ->
             FxRow(fx, open == fx, onTap = { open = fx }, onLong = { vm.applySoundFx(fx, stopAudio = false) })
         }

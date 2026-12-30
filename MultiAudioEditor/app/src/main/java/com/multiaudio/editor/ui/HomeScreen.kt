@@ -143,6 +143,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (Screen) -> Unit) {
                                 "selection" -> HomeBtn(it, onMove = { moveFor = it.id }) { open(Screen.SELECTION) }
                                 "edit" -> HomeBtn(it, onMove = { moveFor = it.id }) { open(Screen.EDIT) }
                                 "effects" -> HomeBtn(it, onMove = { moveFor = it.id }) { open(Screen.EFFECTS) }
+                                "removesilence" -> HomeBtn(it, onMove = { moveFor = it.id }) { open(Screen.SILENCE_REMOVE) }
                                 "recorder" -> HomeBtn(it, onMove = { moveFor = it.id }) { onOpen(Screen.RECORDER) }
                                 "convert" -> HomeBtn(it, onMove = { moveFor = it.id }) { onOpen(Screen.CONVERT) }
                                 "merge" -> HomeBtn(it, onMove = { moveFor = it.id }) { onOpen(Screen.MERGE) }

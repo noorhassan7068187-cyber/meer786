@@ -66,3 +66,12 @@
 - Volume lists use words (Low, Medium, High ...). Echo volume list too.
 - Silence Remover (Effects): selected part or whole audio, RMS or Peak detection, level, shortest silence, silence left. Add Silence is in the Edit screen (not in the Effects menu).
 - "Add to Save Selection", "Clear All Save Selection Parts", Save dialog "Save Selection".
+
+## Step 26 (v2.5)
+- Sound FX crash fixed (empty category list read at index 0): the screen shows "Loading the sound effects..." / "No sound effects were found" and never reads an empty list.
+- "Add Silence" is now "Insert Silence" (Edit screen). "Remove Silence" is a Home button (Settings > Home Screen Settings can hide / move it) and no longer in Effects. New detection option "RMS + Peak together (deepest removal)".
+- Choose Music import: the screen shows only "Importing music", the file name, the progress bar with percentage and Cancel (no title bar, headings or recorder bar).
+- Recorder: "Set Quality for Recording" button with Format, Bitrate, Sample Rate and Channel combos; used for the recording and its saved file (microphone, phone sound, both, live). Music import / playback are not affected.
+- Chorus: every voice is now a really detuned copy (two cross-faded moving delay taps) plus its own modulation, so 2 - 8 voices sound like several singers. Crystallize: no loudness matching any more (Bass / Mid Bass / Mid / Treble are heard as set; the level is lowered only if it would clip).
+- Playback Speed: "Normal (1.00x)" is in the list.
+- Live ducking (Redmi Note 13 "gale", MediaTek MT6769): detection now uses only the speech band 250 Hz - 3.8 kHz (rumble, hum and hiss bursts of that audio chain cannot duck the music).

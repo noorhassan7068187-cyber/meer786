@@ -1,6 +1,7 @@
 package com.multiaudio.editor.audio
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -105,12 +106,19 @@ object ChorusEffect {
         val s = a.samples
         val v = voices.coerceIn(1, 8)
         val mix = (mixPct / 100f).coerceIn(0f, 1f)
-        val maxD = ((delayMs * 1.2f + depthMs) * sr / 1000f).toInt() + 8
+        // every voice is a separately DETUNED copy (a real pitch shifter made of two cross-faded moving delay taps) plus its
+        // own slow delay modulation, so 2 - 8 voices really sound like 2 - 8 singers and not like one voice
+        val winMs = 28f
+        val win = winMs * sr / 1000f
+        val maxD = ((delayMs * 1.2f + depthMs) * sr / 1000f + win).toInt() + 8
         val len = maxD + 2
         val buf = Array(2) { FloatArray(len) }
         val phase = DoubleArray(v) { 2.0 * PI * it / v }
-        val rate = DoubleArray(v) { rateHz * (0.85 + 0.3 * (if (v == 1) 0.5 else it.toDouble() / (v - 1))) }
-        val baseDelay = FloatArray(v) { delayMs * (0.85f + 0.3f * (if (v == 1) 0.5f else it.toFloat() / (v - 1))) }
+        val rate = DoubleArray(v) { rateHz * (0.8 + 0.4 * (if (v == 1) 0.5 else it.toDouble() / (v - 1))) }
+        val baseDelay = FloatArray(v) { delayMs * (0.6f + 0.8f * (if (v == 1) 0.5f else it.toFloat() / (v - 1))) }
+        val stepCents = (5f + depthMs * 1.2f).coerceAtMost(24f)
+        val ratio = DoubleArray(v) { Math.pow(2.0, ((it - (v - 1) / 2.0) * stepCents) / 1200.0) }
+        val sp = DoubleArray(v) { (it * 0.37) % 1.0 }          // saw phase of the pitch shifter
         val gl = FloatArray(v)
         val gr = FloatArray(v)
         for (k in 0 until v) {
@@ -121,6 +129,7 @@ object ChorusEffect {
         val wetGain = mix / sqrt(v.toFloat())
         val out = ShortArray(s.size)
         var w = 0
+        val maxRead = (len - 3).toFloat()
         for (i in 0 until n) {
             val xl = s[i * 2] / 32768f
             val xr = s[i * 2 + 1] / 32768f
@@ -130,16 +139,28 @@ object ChorusEffect {
             var wr = 0f
             for (k in 0 until v) {
                 val lfo = 0.65 * sin(2.0 * PI * rate[k] * i / sr + phase[k]) + 0.35 * sin(2.0 * PI * rate[k] * 1.37 * i / sr + phase[k] * 2.1)
-                val d = (baseDelay[k] + depthMs * lfo.toFloat()) * sr / 1000f
-                val dd = d.coerceIn(1f, (len - 3).toFloat())
-                val di = dd.toInt()
-                val fr = dd - di
-                var i0 = w - di; if (i0 < 0) i0 += len
-                var i1 = i0 - 1; if (i1 < 0) i1 += len
-                val vl = buf[0][i0] * (1f - fr) + buf[0][i1] * fr
-                val vr = buf[1][i0] * (1f - fr) + buf[1][i1] * fr
-                wl += vl * gl[k]
-                wr += vr * gr[k]
+                val baseD = (baseDelay[k] + depthMs * 0.5f * lfo.toFloat()) * sr / 1000f
+                var p = sp[k] + (1.0 - ratio[k]) / win
+                p -= Math.floor(p)
+                sp[k] = p
+                val pb = (p + 0.5) % 1.0
+                val wA = (1.0 - abs(2.0 * p - 1.0)).toFloat()
+                val wB = (1.0 - abs(2.0 * pb - 1.0)).toFloat()
+                var tl = 0f
+                var tr = 0f
+                for (tap in 0..1) {
+                    val ph = if (tap == 0) p else pb
+                    val wt = if (tap == 0) wA else wB
+                    val dd = (baseD + (ph * win).toFloat()).coerceIn(1f, maxRead)
+                    val di = dd.toInt()
+                    val fr = dd - di
+                    var i0 = w - di; if (i0 < 0) i0 += len
+                    var i1 = i0 - 1; if (i1 < 0) i1 += len
+                    tl += (buf[0][i0] * (1f - fr) + buf[0][i1] * fr) * wt
+                    tr += (buf[1][i0] * (1f - fr) + buf[1][i1] * fr) * wt
+                }
+                wl += tl * gl[k]
+                wr += tr * gr[k]
             }
             val norm = 1f / (1f + 0.5f * mix)
             out[i * 2] = ReverbEffect.softLimit((xl + wl * wetGain) * norm * 32768f)

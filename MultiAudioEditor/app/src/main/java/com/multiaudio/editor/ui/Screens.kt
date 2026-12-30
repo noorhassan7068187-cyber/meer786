@@ -45,7 +45,7 @@ fun ScreenScaffold(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!vm.exclusiveWork) TopAppBar(
                 title = { Text(title, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { if (!vm.exclusiveWork) TextButton(onClick = onBack) { Text("Back") } }
             )
@@ -62,24 +62,28 @@ fun ScreenScaffold(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val only = vm.exclusiveWork
-            if (vm.isBusy || only) {
+            if (vm.recMusicLoading) {
+                // choosing music: nothing but the import itself (no headings, no recorder button)
+                Text("Importing music", style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() })
+                Text(vm.recMusicLoadName.ifBlank { "..." }, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { vm.recMusicLoadProgress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth()
+                )
+                Text("${(vm.recMusicLoadProgress.coerceIn(0f, 1f) * 100).toInt()} %")
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { vm.cancelRecMusicImport() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Cancel") }
+            } else if (vm.isBusy || only) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(vm.busyText)
             }
-            if (only) {
-                // the screen is hidden (not removed, so nothing typed or chosen is lost) until the work is complete
+            if (only && !vm.recMusicLoading) {
                 Text(
                     "Please wait. The rest of the screen is hidden until this work is complete.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                 )
-                if (vm.recMusicLoading) {
-                    Text("Importing music: " + vm.recMusicLoadName.ifBlank { "..." }, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    ProgressCard("Importing music", vm.recMusicLoadProgress)
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = { vm.cancelRecMusicImport() },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("Cancel") }
-                }
                 if (vm.importing) {
                     androidx.compose.material3.OutlinedButton(
                         onClick = { vm.cancelImport() },

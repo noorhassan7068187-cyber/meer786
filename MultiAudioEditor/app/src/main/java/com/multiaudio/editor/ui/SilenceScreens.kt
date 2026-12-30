@@ -23,27 +23,28 @@ fun SilenceRemoverScreen(vm: MainViewModel, onBack: () -> Unit) {
     var keepMs by remember { mutableFloatStateOf(100f) }
 
     LaunchedEffect(method, level, minMs, keepMs) {
-        val peak = method == 1
+        val mode = method
         val m = minMs.toInt()
         val k = keepMs.toInt()
         vm.selectEffect(
             PendingEffect(
-                "Silence Remover",
-                "method=${if (peak) "peak" else "RMS"} level=${"%.0f".format(level)}dB minSilence=${m}ms keep=${k}ms",
+                "Remove Silence",
+                "method=${listOf("RMS", "peak", "RMS+peak")[mode]} level=${"%.0f".format(level)}dB minSilence=${m}ms keep=${k}ms",
                 lengthChanging = true
-            ) { SilenceEffect.remove(it, peak, level, m, k) }
+            ) { SilenceEffect.remove(it, mode, level, m, k) }
         )
     }
 
-    ScreenScaffold("Silence Remover", vm, onBack) {
+    ScreenScaffold("Remove Silence", vm, onBack) {
         EffectInfo(vm)
         SimpleCombo(
             "Remove silence from", listOf("Selected part", "Whole audio"), scope,
             { scope = it; if (it == 1) vm.selectAll() }
         )
         SimpleCombo(
-            "Detect silence by", listOf("RMS (average loudness, best for speech)", "Peak (highest point, strict)"), method,
-            { method = it; level = if (it == 0) -45f else -40f }
+            "Detect silence by",
+            listOf("RMS (average loudness, best for speech)", "Peak (highest point, strict)", "RMS + Peak together (deepest removal)"), method,
+            { method = it; level = if (it == 1) -40f else -45f }
         )
         StepField("Silence level", "dB", level, -80f..-10f, 1f, 0, dbChoices(-20f, -80f, 5f)) { level = it }
         StepField("Shortest silence to remove", "ms", minMs, 50f..5000f, 50f, 0, listOf(100f, 200f, 300f, 500f, 750f, 1000f, 2000f, 3000f)) { minMs = it }
@@ -57,7 +58,7 @@ fun SilenceRemoverScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 }
 
-/** Add Silence (opened from the Edit screen, not from the Effects menu). */
+/** Insert Silence (opened from the Edit screen, not from the Effects menu). */
 @Composable
 fun AddSilenceScreen(vm: MainViewModel, onBack: () -> Unit) {
     var where by remember { mutableIntStateOf(0) }
@@ -67,13 +68,13 @@ fun AddSilenceScreen(vm: MainViewModel, onBack: () -> Unit) {
         val ms = (secs * 1000f).toLong()
         val atEnd = where == 1
         vm.selectEffect(
-            PendingEffect("Add Silence", "silence=${"%.2f".format(secs)}s ${if (atEnd) "after" else "before"} the selected part", lengthChanging = true) {
+            PendingEffect("Insert Silence", "silence=${"%.2f".format(secs)}s ${if (atEnd) "after" else "before"} the selected part", lengthChanging = true) {
                 SilenceEffect.add(it, ms, atEnd)
             }
         )
     }
 
-    ScreenScaffold("Add Silence", vm, onBack) {
+    ScreenScaffold("Insert Silence", vm, onBack) {
         EffectInfo(vm)
         SimpleCombo("Put the silence", listOf("Before the selected part (at the Start Marker)", "After the selected part"), where, { where = it })
         StepField("Silence length", "s", secs, 0.1f..60f, 0.1f, 1, stepChoices(10f, 0.5f, 0.5f)) { secs = it }

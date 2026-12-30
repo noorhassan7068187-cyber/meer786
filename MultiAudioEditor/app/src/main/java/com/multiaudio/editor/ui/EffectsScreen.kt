@@ -32,7 +32,6 @@ fun EffectsScreen(vm: MainViewModel, onOpen: (Screen) -> Unit, onBack: () -> Uni
         MenuBtn("Playback Speed") { onOpen(Screen.SPEED) }
         MenuBtn("Reverb") { onOpen(Screen.REVERB) }
         MenuBtn("Sensor") { onOpen(Screen.SENSOR) }
-        MenuBtn("Silence Remover") { onOpen(Screen.SILENCE_REMOVE) }
         MenuBtn("Sound Effects") { onOpen(Screen.SOUND_FX) }
         MenuBtn("Stereo Converter") { onOpen(Screen.STEREO) }
         MenuBtn("Telephonic Effect") { onOpen(Screen.TELEPHONE) }

@@ -19,7 +19,7 @@ import com.multiaudio.editor.audio.SpeedEffect
 @Composable
 fun SpeedScreen(vm: MainViewModel, onBack: () -> Unit) {
     var speed by remember { mutableFloatStateOf(1.5f) }
-    val choices = listOf(0.5f, 0.6f, 0.75f, 0.8f, 0.9f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
+    val choices = listOf(0.5f, 0.6f, 0.75f, 0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
 
     LaunchedEffect(speed) {
         vm.selectEffect(PendingEffect("Playback Speed", "speed=${"%.2f".format(speed)}x (pitch kept)", lengthChanging = true) {
@@ -29,7 +29,7 @@ fun SpeedScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     ScreenScaffold("Playback Speed", vm, onBack) {
         EffectInfo(vm)
-        StepField("Speed", "x", speed, SpeedEffect.MIN..SpeedEffect.MAX, 0.05f, 2, choices) { speed = it }
+        StepField("Speed", "x", speed, SpeedEffect.MIN..SpeedEffect.MAX, 0.05f, 2, choices, { if (it == 1f) "Normal (1.00x)" else "%.2fx".format(it) }) { speed = it }
         Slider(
             value = speed, onValueChange = { speed = Math.round(it * 20f) / 20f },
             valueRange = SpeedEffect.MIN..SpeedEffect.MAX,

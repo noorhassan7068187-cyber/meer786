@@ -32,7 +32,8 @@ object HomeLayout {
         Item("play1", "Play 1", 1.5f),
         Item("play2", "Play 2", 1.5f),
         Item("play3", "Play 3", 1.5f),
-        Item("stop", "Stop", 1.5f)
+        Item("stop", "Stop", 1.5f),
+        Item("removesilence", "Remove Silence", 2f)
     )
 
     private const val KEY_ORDER = "home_order"

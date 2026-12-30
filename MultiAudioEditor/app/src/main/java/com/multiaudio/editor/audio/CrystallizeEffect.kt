@@ -89,7 +89,6 @@ object CrystallizeEffect {
         val sr = a.sampleRate
         val k = (intensityPct / 100f).coerceIn(0f, 1.5f)
         var ch = Array(2) { c -> FloatArray(n) { a.samples[it * 2 + c] / 32768f } }
-        val inRms = rms(ch)
 
         if (noisePct > 0.5f) for (c in 0..1) ch[c] = denoise(ch[c], sr, noisePct / 100f)
         if (sibilancePct > 0.5f) for (c in 0..1) ch[c] = deEss(ch[c], sr, sibilancePct / 100f)
@@ -128,13 +127,12 @@ object CrystallizeEffect {
         val comp = (style.compression * k).coerceIn(0f, 1f)
         if (comp > 0.01f) compress(ch, sr, comp)
 
-        // level match
-        val outRms = rms(ch)
-        var gain = if (outRms > 1e-6f && inRms > 1e-6f) inRms / outRms else 1f
-        gain = gain.coerceIn(0.5f, 2f)
+        // no loudness matching: Bass / Mid Bass / Mid / Treble must be heard exactly as set. Only if the result would clip,
+        // the whole level is lowered a little.
+        var gain = 1f
         var pk = 0f
         for (c in 0..1) for (v in ch[c]) { val q = abs(v); if (q > pk) pk = q }
-        if (pk * gain > 0.97f) gain = 0.97f / pk   // never clipped: the level is lowered instead
+        if (pk > 0.97f) gain = 0.97f / pk
         val o = ShortArray(n * 2)
         for (i in 0 until n) {
             o[i * 2] = ReverbEffect.softLimit(ch[0][i] * gain * 32768f)

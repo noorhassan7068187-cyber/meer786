@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.CancellationException
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -264,6 +265,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var exportBitrate by mutableStateOf(prefs.getInt(KEY_BITRATE, 128)); private set
     var exportSampleRate by mutableStateOf(prefs.getInt(KEY_RATE, 44100)); private set
     var exportChannels by mutableStateOf(prefs.getInt(KEY_CHANNELS, 2)); private set
+    // quality of the recorder only ("Set Quality for Recording"); the saved audios and the music import keep their own settings
+    var recFormat by mutableStateOf(
+        runCatching { ExportFormat.valueOf(prefs.getString("rec_format", null) ?: "") }.getOrDefault(exportFormat)
+    ); private set
+    var recBitrate by mutableStateOf(prefs.getInt("rec_bitrate", exportBitrate)); private set
+    var recRate by mutableStateOf(prefs.getInt("rec_rate", exportSampleRate)); private set
+    var recChannels by mutableStateOf(prefs.getInt("rec_channels", exportChannels)); private set
+    fun updateRecFormat(f: ExportFormat) {
+        recFormat = f; prefs.edit().putString("rec_format", f.name).apply()
+        val rates = ConvertEngine.rateOptions(f)
+        if (recRate !in rates) updateRecRate(rates.minByOrNull { abs(it - recRate) } ?: rates.first())
+        val br = ConvertEngine.bitrateOptions(f, recRate)
+        if (recBitrate !in br) updateRecBitrate(br.minByOrNull { abs(it - recBitrate) } ?: br.first())
+    }
+    fun updateRecBitrate(v: Int) { recBitrate = v; prefs.edit().putInt("rec_bitrate", v).apply() }
+    fun updateRecRate(v: Int) {
+        recRate = v; prefs.edit().putInt("rec_rate", v).apply()
+        val br = ConvertEngine.bitrateOptions(recFormat, v)
+        if (recBitrate !in br) updateRecBitrate(br.minByOrNull { abs(it - recBitrate) } ?: br.first())
+    }
+    fun updateRecChannels(v: Int) { recChannels = v; prefs.edit().putInt("rec_channels", v).apply() }
     var askBeforeSaving by mutableStateOf(prefs.getBoolean(KEY_ASK, true)); private set
     var defaultFolderUri by mutableStateOf(prefs.getString(KEY_FOLDER, null)); private set
     var errorLogEnabled by mutableStateOf(prefs.getBoolean(KEY_ERROR_LOG, false)); private set
@@ -1619,13 +1641,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         exportAudio(provider)
     }
 
-    private fun defaultFolderProvider(name: String): ((Context) -> Uri)? {
+    private fun defaultFolderProvider(name: String, mime: String = exportFormat.mime): ((Context) -> Uri)? {
         val tree = defaultFolderUri
         if (tree == null) {
             message = "Choose a default folder in Settings, or turn on Ask before saving."
             return null
         }
-        val mime = exportFormat.mime
         return { ctx ->
             val treeUri = Uri.parse(tree)
             val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
@@ -2027,7 +2048,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
             try {
-                val sr = exportSampleRate
+                val sr = recRate
                 val m = if (withMusic && music != null) withContext(Dispatchers.Default) { music.convertTo(sr, 2) } else null
                 RecorderEngine.error = null
                 RecorderEngine.note = null
@@ -2128,13 +2149,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun recordingFileName(): String {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        return "Recording_$stamp.${exportFormat.ext}"
+        return "Recording_$stamp.${recFormat.ext}"
     }
 
     fun saveRecordingTo(uri: Uri) = exportRecording { uri }
 
     fun saveRecordingToDefaultFolder() {
-        val provider = defaultFolderProvider(recordingFileName()) ?: run { recAutoSave = false; return }
+        val provider = defaultFolderProvider(recordingFileName(), recFormat.mime) ?: run { recAutoSave = false; return }
         exportRecording(provider)
     }
 
@@ -2143,7 +2164,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun exportRecording(provider: (Context) -> Uri) {
         val take = recTake ?: return
         recAutoSave = false
-        val settings = currentExportSettings()
+        val settings = ExportSettings(recFormat, recBitrate, recRate, recChannels)
         runExport(
             logText = "recording duration=${formatDuration(take.durationMs)}",
             status = "Saving the recording as ${settings.format.label}...",

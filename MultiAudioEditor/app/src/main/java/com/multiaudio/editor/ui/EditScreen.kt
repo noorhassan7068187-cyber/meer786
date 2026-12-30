@@ -52,7 +52,7 @@ fun EditScreen(vm: MainViewModel, onOpen: (Screen) -> Unit, onBack: () -> Unit) 
                 onClick = { onOpen(Screen.ADD_SILENCE) },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) { Text("Add Silence") }
+            ) { Text("Insert Silence") }
             Text(
                 "Replace puts the copied audio at the Start Marker, in place of the same length of audio.",
                 style = MaterialTheme.typography.bodySmall

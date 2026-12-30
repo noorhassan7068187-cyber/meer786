@@ -87,6 +87,7 @@ class LiveDucker {
     private var holdLeft = 0f
     private var p = 0f
     private var floorL = 1f
+    private var lpY = 0f
     private var hpX = 0f
     private var hpY = 0f
     private var leakRatio = 1f
@@ -94,7 +95,7 @@ class LiveDucker {
 
     fun reset() {
         follow = 0f; ref = 0.01f; on = false; holdLeft = 0f; p = 0f; floorL = 1f
-        hpX = 0f; hpY = 0f; leakRatio = 1f; onsetMs = 0f
+        hpX = 0f; hpY = 0f; lpY = 0f; leakRatio = 1f; onsetMs = 0f
     }
 
     /**
@@ -115,13 +116,19 @@ class LiveDucker {
         var sum = 0f
         var x0 = hpX
         var y0 = hpY
+        var l0 = lpY
+        // Detection uses only the speech band (about 250 Hz - 3.8 kHz). Many phones (for example the Redmi Note 13 with its
+        // MediaTek audio chain) deliver low rumble, hum and high hiss bursts in a silent room: they must never duck the music.
+        val sr = n * 1000f / blockMs
+        val lpA = (1.0 - exp(-2.0 * Math.PI * 3800.0 / sr)).toFloat()
         for (i in 0 until n) {
             val x = voice[i] / 32768f
-            val y = 0.983f * (y0 + x - x0)
+            val y = 0.965f * (y0 + x - x0)
             x0 = x; y0 = y
-            sum += y * y
+            l0 += lpA * (y - l0)
+            sum += l0 * l0
         }
-        hpX = x0; hpY = y0
+        hpX = x0; hpY = y0; lpY = l0
         val raw = sqrt(sum / max(1, n))
         var level = raw
         if (musicRms > 0.01f) {

@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.multiaudio.editor.MainViewModel
+import com.multiaudio.editor.ConvertEngine
+import com.multiaudio.editor.audio.ExportFormat
 import com.multiaudio.editor.MarkerMode
 import com.multiaudio.editor.SelectionMode
 import com.multiaudio.editor.audio.DuckPresets
@@ -102,7 +104,7 @@ fun RecorderScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
     }
     val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(vm.exportFormat.mime)
+        ActivityResultContracts.CreateDocument(vm.recFormat.mime)
     ) { uri ->
         if (uri != null) vm.saveRecordingTo(uri) else vm.cancelRecAutoSave()
     }
@@ -251,8 +253,8 @@ fun RecorderScreen(vm: MainViewModel, onBack: () -> Unit) {
                 SectionTitle("Recording finished")
                 Text("Duration: ${formatDuration(take.durationMs)}")
                 Text(
-                    "It will be saved as ${vm.exportFormat.label}, ${vm.exportSampleRate} Hz, " +
-                        if (vm.exportChannels == 1) "Mono." else "Stereo.",
+                    "It will be saved as ${vm.recFormat.label}, ${vm.recRate} Hz, " +
+                        if (vm.recChannels == 1) "Mono." else "Stereo.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Button(
@@ -285,11 +287,40 @@ fun RecorderScreen(vm: MainViewModel, onBack: () -> Unit) {
                     { vm.updateRecSource(sources[it]) }, Modifier.fillMaxWidth()
                 )
                 Text(vm.recSource.help, style = MaterialTheme.typography.bodySmall)
+                var showQuality by remember { mutableStateOf(false) }
+                OutlinedButton(
+                    onClick = { showQuality = !showQuality },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Set Quality for Recording") }
                 Text(
-                    "Quality (from Settings): ${vm.exportFormat.label}, ${vm.exportSampleRate} Hz, " +
-                        if (vm.exportChannels == 1) "Mono" else "Stereo",
+                    "Now: ${vm.recFormat.label}, ${vm.recRate} Hz, " + (if (vm.recChannels == 1) "Mono" else "Stereo") +
+                        (if (vm.recFormat == ExportFormat.WAV || vm.recFormat == ExportFormat.FLAC) "" else ", ${vm.recBitrate} kbps"),
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (showQuality) {
+                    val fmts = ExportFormat.values()
+                    val lossless = vm.recFormat == ExportFormat.WAV || vm.recFormat == ExportFormat.FLAC
+                    val rates = ConvertEngine.rateOptions(vm.recFormat)
+                    val bitrates = ConvertEngine.bitrateOptions(vm.recFormat, vm.recRate)
+                    SimpleCombo("Format", fmts.map { it.label }, vm.recFormat.ordinal, { vm.updateRecFormat(fmts[it]) }, Modifier.fillMaxWidth())
+                    if (!lossless) SimpleCombo(
+                        "Bitrate", bitrates.map { "$it kbps" }, bitrates.indexOf(vm.recBitrate).coerceAtLeast(0),
+                        { vm.updateRecBitrate(bitrates[it]) }, Modifier.fillMaxWidth()
+                    )
+                    SimpleCombo(
+                        "Sample Rate", rates.map { "$it Hz" }, rates.indexOf(vm.recRate).coerceAtLeast(0),
+                        { vm.updateRecRate(rates[it]) }, Modifier.fillMaxWidth()
+                    )
+                    SimpleCombo(
+                        "Channel", listOf("Mono", "Stereo"), if (vm.recChannels == 1) 0 else 1,
+                        { vm.updateRecChannels(if (it == 0) 1 else 2) }, Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "These settings are used for the recording (microphone, phone sound, both and live recording). " +
+                            "Music import and playback keep their own quality.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
 
                 if (vm.recSource == RecSource.BOTH) {
                     SwitchRow("Use Live Recording", vm.recLive) { vm.updateRecLive(it) }
